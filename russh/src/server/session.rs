@@ -1,3 +1,5 @@
+// Modified by the Rokan authors, see ROKAN.md at the repository root.
+
 use std::collections::{HashMap, VecDeque};
 use std::io::ErrorKind;
 use std::sync::Arc;

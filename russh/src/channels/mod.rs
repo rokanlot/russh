@@ -1,3 +1,5 @@
+// Modified by the Rokan authors, see ROKAN.md at the repository root.
+
 use std::sync::Arc;
 
 use bytes::Bytes;

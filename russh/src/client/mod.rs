@@ -1,3 +1,5 @@
+// Modified by the Rokan authors, see ROKAN.md at the repository root.
+//
 // Copyright 2016 Pierre-Étienne Meunier
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
