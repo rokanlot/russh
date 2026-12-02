@@ -259,6 +259,29 @@ pub enum Msg {
         /// Provide a channel for the reply result to request a reply from the server
         reply_channel: Option<oneshot::Sender<Option<CryptoVec>>>,
     },
+    GrantWindow {
+        channel: ChannelId,
+        amount: u32,
+    },
+}
+
+/// Grants receive window to one channel of a session whose [`Config::manual_window_adjust`] is
+/// set, see [`ChannelReadHalf::window_grant`].
+#[derive(Clone, Debug)]
+pub struct WindowGrant {
+    pub(crate) channel: ChannelId,
+    pub(crate) sender: UnboundedSender<Msg>,
+}
+
+impl WindowGrant {
+    /// Lets the server send `amount` more bytes on this channel, as far as the channel's window
+    /// stays within [`Config::window_size`]. Does nothing once the session ended.
+    pub fn grant(&self, amount: u32) {
+        let _ = self.sender.send(Msg::GrantWindow {
+            channel: self.channel,
+            amount,
+        });
+    }
 }
 
 impl From<(ChannelId, ChannelMsg)> for Msg {
@@ -316,6 +339,7 @@ pub enum DisconnectReason<E: From<crate::Error> + Send> {
 /// the request/response cycle.
 pub struct Handle<H: Handler> {
     sender: Sender<Msg>,
+    priority_sender: UnboundedSender<Msg>,
     receiver: UnboundedReceiver<Reply>,
     join: russh_util::runtime::JoinHandle<Result<(), H::Error>>,
     channel_buffer_size: usize,
@@ -760,7 +784,13 @@ impl<H: Handler> Handle<H> {
                             max_packet_size,
                             window_size: window_size_ref,
                         },
-                        read_half: ChannelReadHalf { receiver },
+                        read_half: ChannelReadHalf {
+                            receiver,
+                            window: Some(WindowGrant {
+                                channel: id,
+                                sender: self.priority_sender.clone(),
+                            }),
+                        },
                     });
                 }
                 Some(ChannelMsg::OpenFailure(reason)) => {
@@ -1258,6 +1288,7 @@ where
         session_sender,
     );
     session.begin_rekey()?;
+    let priority_sender = session.priority_sender.clone();
     let (kex_done_signal, kex_done_signal_rx) = oneshot::channel();
     let join = russh_util::runtime::spawn(session.run(stream, handler, Some(kex_done_signal)));
 
@@ -1274,6 +1305,7 @@ where
 
     Ok(Handle {
         sender: handle_sender,
+        priority_sender,
         receiver: handle_receiver,
         join,
         channel_buffer_size,
@@ -1827,6 +1859,11 @@ impl Session {
             }
             Msg::ServerChannelOpenReply { pending, result } => {
                 self.finalize_server_channel_open_reply(pending, result)?;
+            }
+            Msg::GrantWindow { channel, amount } => {
+                if let Some(ref mut enc) = self.common.encrypted {
+                    enc.grant_window(channel, amount, self.common.config.window_size)?;
+                }
             }
             msg => {
                 // should be unreachable, since the receiver only gets
@@ -2767,6 +2804,9 @@ pub struct Config {
     pub limits: Limits,
     /// The initial size of a channel (used for flow control).
     pub window_size: u32,
+    /// If set, receiving data never grants window back to the server: the application grants it
+    /// with [`WindowGrant::grant`] once it consumed the data.
+    pub manual_window_adjust: bool,
     /// The maximal size of a single packet.
     pub maximum_packet_size: u32,
     /// Buffer size for each channel (a number of unprocessed messages to store before propagating backpressure to the TCP stream)
@@ -2798,6 +2838,7 @@ impl Default for Config {
             ))),
             limits: Limits::default(),
             window_size: 2097152,
+            manual_window_adjust: false,
             maximum_packet_size: 32768,
             channel_buffer_size: 100,
             preferred: Default::default(),

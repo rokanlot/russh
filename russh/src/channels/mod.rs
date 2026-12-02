@@ -145,6 +145,7 @@ impl WindowSizeRef {
 /// Allows you to read from a channel without borrowing the session
 pub struct ChannelReadHalf {
     pub(crate) receiver: Receiver<ChannelMsg>,
+    pub(crate) window: Option<crate::client::WindowGrant>,
 }
 
 impl std::fmt::Debug for ChannelReadHalf {
@@ -157,6 +158,11 @@ impl ChannelReadHalf {
     /// Awaits an incoming [`ChannelMsg`], this method returns [`None`] if the channel has been closed.
     pub async fn wait(&mut self) -> Option<ChannelMsg> {
         self.receiver.recv().await
+    }
+
+    /// The window grant of a channel of a client session (`None` on a server).
+    pub fn window_grant(&self) -> Option<crate::client::WindowGrant> {
+        self.window.clone()
     }
 
     /// Make a reader for the [`Channel`] to receive [`ChannelMsg::Data`]
@@ -470,7 +476,10 @@ impl<S: From<(ChannelId, ChannelMsg)> + Send + Sync + 'static> Channel<S> {
     ) -> (Self, ChannelRef) {
         let (tx, rx) = tokio::sync::mpsc::channel(channel_buffer_size);
         let window_size = WindowSizeRef::new(window_size);
-        let read_half = ChannelReadHalf { receiver: rx };
+        let read_half = ChannelReadHalf {
+            receiver: rx,
+            window: None,
+        };
         let write_half = ChannelWriteHalf {
             id,
             sender,

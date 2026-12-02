@@ -323,6 +323,7 @@ impl Encrypted {
         channel: ChannelId,
         data: &[u8],
         target: u32,
+        manual: bool,
     ) -> Result<bool, crate::Error> {
         if let Some(channel) = self.channels.get_mut(&channel) {
             trace!(
@@ -334,7 +335,7 @@ impl Encrypted {
             if data.len() as u32 <= channel.sender_window_size {
                 channel.sender_window_size -= data.len() as u32;
             }
-            if channel.sender_window_size < target / 2 {
+            if !manual && channel.sender_window_size < target / 2 {
                 debug!(
                     "sender_window_size {:?}, target {:?}",
                     channel.sender_window_size, target
@@ -349,6 +350,29 @@ impl Encrypted {
             }
         }
         Ok(false)
+    }
+
+    /// Grants up to `amount` bytes of receive window, never beyond `target`.
+    pub fn grant_window(
+        &mut self,
+        channel: ChannelId,
+        amount: u32,
+        target: u32,
+    ) -> Result<(), crate::Error> {
+        if let Some(channel) = self.channels.get_mut(&channel)
+            && channel.confirmed
+        {
+            let amount = amount.min(target.saturating_sub(channel.sender_window_size));
+            if amount > 0 {
+                push_packet!(self.write, {
+                    self.write.push(msg::CHANNEL_WINDOW_ADJUST);
+                    channel.recipient_channel.encode(&mut self.write)?;
+                    amount.encode(&mut self.write)?;
+                });
+                channel.sender_window_size += amount;
+            }
+        }
+        Ok(())
     }
 
     fn flush_channel(
