@@ -1,9 +1,9 @@
 # Rokan's russh
 
 This branch is [russh](https://github.com/Eugeny/russh) `v0.65.4`
-(`4977b1afba8802137ac93f3e2c8bf916c35f437c`) plus two code changes Rokan needs
-and a CI trigger. Rokan pins a commit of
-this branch through `[patch.crates-io]`; nothing here is published to crates.io.
+(`4977b1afba8802137ac93f3e2c8bf916c35f437c`) plus two code changes Rokan needs and a CI trigger.
+Rokan pins a commit of this branch through `[patch.crates-io]`; nothing here is published to
+crates.io.
 
 Every file that differs from upstream starts with a `Modified by the Rokan authors` line. The
 licence is unchanged: Apache-2.0, see `LICENSE.txt`.
