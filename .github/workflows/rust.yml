@@ -1,8 +1,9 @@
+# Modified by the Rokan authors, see ROKAN.md at the repository root.
 name: Rust
 
 on:
   push:
-    branches: [main]
+    branches: [main, "rokan/**"]
   pull_request:
     branches: [main]
 

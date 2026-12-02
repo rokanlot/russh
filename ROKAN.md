@@ -1,7 +1,8 @@
 # Rokan's russh
 
 This branch is [russh](https://github.com/Eugeny/russh) `v0.65.4`
-(`4977b1afba8802137ac93f3e2c8bf916c35f437c`) plus two changes Rokan needs. Rokan pins a commit of
+(`4977b1afba8802137ac93f3e2c8bf916c35f437c`) plus two code changes Rokan needs
+and a CI trigger. Rokan pins a commit of
 this branch through `[patch.crates-io]`; nothing here is published to crates.io.
 
 Every file that differs from upstream starts with a `Modified by the Rokan authors` line. The
@@ -45,6 +46,15 @@ most one window of unread data per channel in flight.
 A session whose channels are only read through russh's own `ChannelStream` (`into_stream()`, e.g. a
 jump host carrying the next hop) must keep the flag unset: that reader does not grant.
 
+### 3. CI runs on Rokan's branches
+
+`.github/workflows/rust.yml`
+
+The `Rust` workflow also runs on pushes to `rokan/**`, so upstream's own checks (Linux and Windows
+builds, formatting, clippy, the test suite) run on GitHub for every change to these branches and
+nobody needs upstream's pinned toolchain locally. The other workflows are left disabled in this
+fork.
+
 ## What is not covered by tests here
 
 - Change 1 has no test in this repository. Rokan's `crates/ssh/tests/leak.rs` measures it with a
@@ -59,10 +69,10 @@ jump host carrying the next hop) must keep the flag unset: that reader does not 
 git fetch upstream --tags
 git switch -c rokan/<new version> rokan/<old version>
 git rebase --onto v<new version> v<old version>
-cargo test -p russh
+git push origin rokan/<new version>
 ```
 
-Then check whether upstream fixed either problem itself (drop the change if so), read the release
-notes for security fixes, push the new branch, and point both of Rokan's `Cargo.toml` files (the
-root workspace and `desktop/`) at the new commit. Old branches stay: Rokan's lock files name their
-commits.
+Before pushing, check whether upstream fixed either problem itself (drop the change if so) and read
+the release notes for security fixes. Once the `Rust` workflow is green for the pushed commit, point
+both of Rokan's `Cargo.toml` files (the root workspace and `desktop/`) at it. Old branches stay:
+Rokan's lock files name their commits.
